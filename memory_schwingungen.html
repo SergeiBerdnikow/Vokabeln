@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schwingungs-Memory</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  Memory zu den Fachbegriffen der Schwingungslehre (Q1 Physik GK).
+  Eine Datei, offline, keine externen Einbindungen.
+  Level 0: gleiches Wort zu gleichem Wort
+  Level 1: Begriff zu Abbildung (SVG)
+  Level 2: Begriff zu Definition
+  Begriffsliste abgestimmt mit dem Kreuzworträtsel „Schwingungsbegriffe“.
+-->
+<style>
+  /* Layout: Kopfzeile · Steuerleiste · Spielfeld (füllt den Bildschirm) · Rückmeldung · Lehrkraft-Bereich */
+  :root {
+    --flaeche: #eef2f6; --karte: #ffffff; --rand: #cfd7e1; --text: #1b2430; --text2: #566273;
+    --akzent: #1f5c99; --akzent2: #2d7a6b;          /* Rückseite Begriff / Rückseite Bild-Definition */
+    --hi: #c62828; --gut: #2e7d32; --gutHg: #e6f3e7; --geist: #aab4c0; --kurve: #1f5c99;
+    --schrift: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --flaeche: #141a22; --karte: #1f2731; --rand: #3a4655; --text: #e7ecf2; --text2: #a5b0be;
+    --akzent: #3b7cc0; --akzent2: #3a9a87; --hi: #ff6b5e; --gut: #66bb6a; --gutHg: #1f3323;
+    --geist: #5b6878; --kurve: #7fb2e8; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --flaeche: #141a22; --karte: #1f2731; --rand: #3a4655; --text: #e7ecf2; --text2: #a5b0be;
+    --akzent: #3b7cc0; --akzent2: #3a9a87; --hi: #ff6b5e; --gut: #66bb6a; --gutHg: #1f3323;
+    --geist: #5b6878; --kurve: #7fb2e8; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--flaeche); color: var(--text); font-family: var(--schrift); font-size: 1rem;
+         line-height: 1.35; -webkit-tap-highlight-color: transparent; }
+  body.gross { font-size: 1.22rem; }
+  header { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; background: var(--akzent); color: #fff;
+           padding-block: .45em; padding-left: max(16px, env(safe-area-inset-left, 0px));
+           padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  header h1 { font-size: 1.25em; margin: 0; font-weight: 650; flex: 1 1 auto; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.45); }
+  .wrap { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  button, select { font: inherit; font-size: .95em; padding: .4em .8em; min-height: 2.5em; border-radius: 8px;
+           border: 1px solid var(--rand); background: var(--karte); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--akzent); }
+  button:focus-visible, select:focus-visible, .karte:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+  button.haupt { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .leiste { display: flex; flex-wrap: wrap; gap: .45em .9em; align-items: center; padding-block: .55em; }
+  .gruppe { display: flex; gap: 0; border-radius: 9px; overflow: hidden; border: 1px solid var(--rand); }
+  .gruppe button { border: 0; border-radius: 0; border-right: 1px solid var(--rand); }
+  .gruppe button:last-child { border-right: 0; }
+  .gruppe button.an { background: var(--akzent); color: #fff; font-weight: 600; }
+  .gruppe button small { display: block; font-size: .72em; font-weight: 400; opacity: .9; }
+  label.opt { display: inline-flex; align-items: center; gap: .35em; color: var(--text2); }
+  .status { display: flex; flex-wrap: wrap; gap: .4em .8em; align-items: center; font-variant-numeric: tabular-nums;
+            padding-bottom: .5em; }
+  .status span { background: var(--karte); border: 1px solid var(--rand); border-radius: 7px; padding: .2em .6em; }
+  .status span.spieler { transition: background .2s; }
+  .status span.spieler.dran { background: var(--akzent); color: #fff; border-color: var(--akzent); font-weight: 600; }
+  #auftrag { color: var(--text2); flex: 1 1 14em; min-width: 0; }
+
+  #brett { display: grid; gap: var(--gap, 10px); justify-content: center; padding-bottom: .6em; }
+  .karte { perspective: 900px; cursor: pointer; border: 0; padding: 0; background: none; min-height: 0;
+           border-radius: 11px; }
+  .innen { position: relative; width: 100%; height: 100%; transition: transform .38s ease; transform-style: preserve-3d; }
+  .karte.offen .innen, .karte.weg .innen { transform: rotateY(180deg); }
+  .seite { position: absolute; inset: 0; border-radius: 11px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+           display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .ruecken { background: var(--akzent); color: rgba(255,255,255,.85); font-weight: 600; letter-spacing: .06em;
+             font-size: .8em; text-transform: uppercase;
+             background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.08) 0 6px, transparent 6px 14px); }
+  .ruecken svg { width: 42%; height: 42%; opacity: .55; }
+  .vorn { transform: rotateY(180deg); background: var(--karte); border: 2px solid var(--rand); padding: 5%;
+          text-align: center; }
+  .vorn .wort { font-weight: 700; hyphens: manual; -webkit-hyphens: manual; }
+  .vorn .def { line-height: 1.22; hyphens: manual; -webkit-hyphens: manual; }
+  .vorn svg { width: 100%; height: 100%; }
+  .karte.weg .vorn { border-color: var(--gut); background: var(--gutHg); }
+  .karte.weg { cursor: default; }
+  .karte.falsch .vorn { border-color: var(--hi); }
+  .karte.neu .vorn { animation: puls .6s ease; }
+  @keyframes puls { 50% { transform: rotateY(180deg) scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { .innen { transition: none; } .karte.neu .vorn { animation: none; } }
+
+  /* SVG-Abbildungen */
+  svg .achse { stroke: var(--text); stroke-width: 1.4; fill: none; }
+  svg .spitze { fill: var(--text); }
+  svg .kurve { stroke: var(--kurve); stroke-width: 2.4; fill: none; stroke-linejoin: round; }
+  svg .hi { stroke: var(--hi); stroke-width: 2.2; fill: none; }
+  svg .hiF { fill: var(--hi); }
+  svg .hiS { stroke: var(--hi); stroke-width: 1.5; fill: none; stroke-dasharray: 4 3; }
+  svg .hilf { stroke: var(--text2); stroke-width: 1.1; fill: none; stroke-dasharray: 3 3; }
+  svg .faden { stroke: var(--text); stroke-width: 1.6; fill: none; }
+  svg .koerper { fill: var(--kurve); stroke: var(--text); stroke-width: 1.2; }
+  svg .geist { stroke: var(--geist); stroke-width: 1.4; fill: none; }
+  svg .geistF { fill: var(--geist); }
+  svg .decke { stroke: var(--text); stroke-width: 1.4; fill: none; }
+  svg text { fill: var(--text); font-family: var(--schrift); font-size: 13px; }
+  svg text.rot { fill: var(--hi); font-weight: 700; }
+  svg text.kl { font-size: 10.5px; fill: var(--text2); }
+  svg text.kursiv { font-style: italic; }
+
+  #rueck { min-height: 2.6em; padding: .55em .8em; border-radius: 9px; background: var(--karte);
+           border: 1px solid var(--rand); margin-bottom: .7em; }
+  #rueck.gut { border-color: var(--gut); background: var(--gutHg); }
+  #rueck b { font-weight: 700; }
+
+  #ende { background: var(--karte); border: 2px solid var(--gut); border-radius: 12px; padding: 1em 1.1em; margin-bottom: .8em; }
+  #ende h2 { margin: 0 0 .3em; font-size: 1.35em; color: var(--gut); text-wrap: balance; }
+  .tab-wrap { overflow-x: auto; margin: .6em 0; }
+  table { border-collapse: collapse; width: 100%; min-width: 300px; }
+  td, th { border-bottom: 1px solid var(--rand); padding: .35em .5em; text-align: left; vertical-align: middle; }
+  th { color: var(--text2); font-weight: 600; font-size: .9em; }
+  td.bild svg { width: 110px; height: 76px; display: block; }
+
+  details.lehrer { background: var(--karte); border: 1px solid var(--rand); border-radius: 10px; padding: .6em .8em; margin-bottom: 1em; }
+  details.lehrer summary { cursor: pointer; font-weight: 600; }
+  .auswahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(12em, 1fr)); gap: .3em .8em; margin: .6em 0; }
+  .auswahl label { display: flex; gap: .4em; align-items: center; min-height: 2em; }
+  .auswahl input, label.opt input { width: 1.25em; height: 1.25em; accent-color: var(--akzent); }
+  .klein { color: var(--text2); font-size: .88em; }
+  kbd { border: 1px solid var(--rand); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3em; font-size: .85em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Memory: Fachbegriffe Schwingungen</h1>
+  <button id="btnGross" title="Große Schrift für den Beamer (G)">Beamer-Ansicht</button>
+  <button id="btnVoll" title="Vollbild (F)">Vollbild</button>
+</header>
+
+<div class="wrap">
+  <div class="leiste">
+    <div class="gruppe" id="levelwahl" role="group" aria-label="Level">
+      <button data-level="0">Level 0<small>gleiches Wort</small></button>
+      <button data-level="1">Level 1<small>Begriff ↔ Bild</small></button>
+      <button data-level="2">Level 2<small>Begriff ↔ Definition</small></button>
+    </div>
+    <label class="opt">Paare
+      <select id="selPaare"><option>6</option><option selected>8</option><option>10</option><option>12</option></select>
+    </label>
+    <div class="gruppe" id="spielerwahl" role="group" aria-label="Spieler">
+      <button data-sp="1">1 Spieler</button><button data-sp="2">2 Spieler</button>
+    </div>
+    <button id="btnZeigen" title="Alle Karten 3 Sekunden lang aufdecken (einmal pro Spiel)">👀 Alle kurz zeigen</button>
+    <button id="btnNeu" class="haupt" title="Neues Spiel (N)">↺ Neues Spiel</button>
+  </div>
+  <div class="status" id="status"></div>
+  <div id="ende" hidden></div>
+  <div id="brett" aria-live="polite"></div>
+  <div id="rueck"></div>
+
+  <details class="lehrer">
+    <summary>Für die Lehrkraft: Begriffe auswählen</summary>
+    <p class="klein">Nur angehakte Begriffe kommen ins Spiel. Zu „Hertz“ und „Kreisfrequenz“ gibt es kein Bild, sie fehlen deshalb in Level 1.
+      Gibt es weniger Begriffe als Paare, werden alle angehakten genommen.</p>
+    <div class="auswahl" id="auswahl"></div>
+    <div class="leiste"><button id="btnAlle">Alle anhaken</button><button id="btnKeine">Keine</button>
+      <button id="btnUebernehmen" class="haupt">Übernehmen und neu mischen</button></div>
+    <p class="klein">Tastatur: <kbd>N</kbd> neues Spiel · <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd> Level · <kbd>G</kbd> Beamer-Ansicht · <kbd>F</kbd> Vollbild.
+      Bei zwei Spielern: Wer ein Paar findet, ist noch einmal dran.</p>
+  </details>
+</div>
+
+<script>
+"use strict";
+/* ================= ABBILDUNGEN (SVG, viewBox 0 0 160 110) ================= */
+const f1 = v => v.toFixed(1);
+function kopf(x1, y1, x2, y2, cls = "hiF", s = 7) {
+  const a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), si = Math.sin(a);
+  const bx = x2 - s * c, by = y2 - s * si;
+  return `<polygon class="${cls}" points="${f1(x2)},${f1(y2)} ${f1(bx + s * .45 * si)},${f1(by - s * .45 * c)} ${f1(bx - s * .45 * si)},${f1(by + s * .45 * c)}"/>`;
+}
+function pfeil(x1, y1, x2, y2, beide = false, cls = "hi", kcls = "hiF") {
+  const a = Math.atan2(y2 - y1, x2 - x1), k = 6;
+  const xs = beide ? x1 + k * Math.cos(a) : x1, ys = beide ? y1 + k * Math.sin(a) : y1;
+  return `<line class="${cls}" x1="${f1(xs)}" y1="${f1(ys)}" x2="${f1(x2 - k * Math.cos(a))}" y2="${f1(y2 - k * Math.sin(a))}"/>`
+    + kopf(x1, y1, x2, y2, kcls) + (beide ? kopf(x2, y2, x1, y1, kcls) : "");
+}
+function welle(x0, x1, y0, amp, per, daempf = 0) {
+  let d = "";
+  for (let x = x0; x <= x1; x += 1) {
+    const t = x - x0;
+    d += (x === x0 ? "M" : "L") + x + " " + f1(y0 - amp * Math.exp(-daempf * t) * Math.sin(2 * Math.PI * t / per));
+  }
+  return `<path class="kurve" d="${d}"/>`;
+}
+function achsenYT(ly = "y", lx = "t", oy = 55) {
+  return `<path class="achse" d="M16 104 V10 M10 ${oy} H150"/>` + kopf(16, 20, 16, 4, "spitze") + kopf(140, oy, 156, oy, "spitze")
+    + `<text class="kursiv" x="22" y="14">${ly}</text><text class="kursiv" x="148" y="${oy + 15}">${lx}</text>`;
+}
+function achsenUrsprung(ly, lx) {
+  return `<path class="achse" d="M18 104 V10 M18 100 H150"/>` + kopf(18, 20, 18, 4, "spitze") + kopf(140, 100, 156, 100, "spitze")
+    + `<text class="kursiv" x="24" y="14">${ly}</text><text class="kursiv" x="146" y="94">${lx}</text>`;
+}
+function decke(x = 80) {
+  let s = `<line class="decke" x1="${x - 32}" y1="10" x2="${x + 32}" y2="10"/>`;
+  for (let i = -30; i <= 26; i += 7) s += `<line class="decke" x1="${x + i}" y1="10" x2="${x + i + 6}" y2="3"/>`;
+  return s;
+}
+function pendel(winkel, art = "normal", L = 70, x0 = 80, y0 = 10) {
+  const w = winkel * Math.PI / 180, x = x0 + L * Math.sin(w), y = y0 + L * Math.cos(w);
+  if (art === "geist") return `<line class="geist" x1="${x0}" y1="${y0}" x2="${f1(x)}" y2="${f1(y)}"/><circle class="geistF" cx="${f1(x)}" cy="${f1(y)}" r="8"/>`;
+  const rand = art === "rot" ? ` style="stroke:var(--hi);stroke-width:2.6"` : "";
+  return `<line class="faden" x1="${x0}" y1="${y0}" x2="${f1(x)}" y2="${f1(y)}"/><circle class="koerper"${rand} cx="${f1(x)}" cy="${f1(y)}" r="8"/>`;
+}
+function bogen(L = 70, von = -30, bis = 30, x0 = 80, y0 = 10, cls = "hilf") {
+  const p = g => [x0 + L * Math.sin(g * Math.PI / 180), y0 + L * Math.cos(g * Math.PI / 180)];
+  const [ax, ay] = p(von), [bx, by] = p(bis);
+  return `<path class="${cls}" d="M${f1(ax)} ${f1(ay)} A${L} ${L} 0 0 0 ${f1(bx)} ${f1(by)}"/>`;
+}
+function feder(x, yo, yu, n = 9, b = 9) {
+  let d = `M${x} ${yo} L${x} ${yo + 4}`; const h = (yu - yo - 8) / n;
+  for (let i = 0; i < n; i++) d += ` L${x + (i % 2 ? -b : b)} ${f1(yo + 4 + h * (i + .5))}`;
+  d += ` L${x} ${yu - 4} L${x} ${yu}`;
+  return `<path class="faden" d="${d}"/>`;
+}
+const svg = inhalt => `<svg viewBox="0 0 160 110" role="img" aria-hidden="true">${inhalt}</svg>`;
+
+const BILD = {
+  amplitude: () => svg(achsenYT() + welle(16, 148, 55, 32, 60) + `<line class="hilf" x1="31" y1="23" x2="60" y2="23"/>`
+    + pfeil(31, 55, 31, 23, true) + `<text class="rot kursiv" x="36" y="44">A</text>`),
+  auslenkung: () => svg(achsenYT() + welle(16, 148, 55, 32, 60) + pfeil(55, 55, 55, 80.9)
+    + `<circle class="hiF" cx="55" cy="80.9" r="3.2"/><text class="rot kursiv" x="60" y="74">y</text>`
+    + `<line class="hilf" x1="55" y1="55" x2="55" y2="62"/><text class="kl kursiv" x="45" y="51">t₁</text>`),
+  schwingungsdauer: () => svg(achsenYT() + welle(16, 148, 55, 28, 60)
+    + `<line class="hilf" x1="31" y1="27" x2="31" y2="16"/><line class="hilf" x1="91" y1="27" x2="91" y2="16"/>`
+    + pfeil(31, 18, 91, 18, true) + `<text class="rot kursiv" x="56" y="13">T</text>`),
+  frequenz: () => svg(achsenYT() + welle(16, 148, 55, 22, 30)
+    + `<text class="rot" x="27" y="27">1</text><text class="rot" x="57" y="27">2</text><text class="rot" x="87" y="27">3</text>`
+    + `<line class="hilf" x1="106" y1="55" x2="106" y2="94"/><line class="hilf" x1="16" y1="80" x2="16" y2="94"/>`
+    + pfeil(16, 90, 106, 90, true) + `<text class="rot" x="50" y="105">1 s</text>`),
+  daempfung: () => {
+    let o = "", u = "";
+    for (let x = 16; x <= 148; x += 2) { const e = 38 * Math.exp(-0.02 * (x - 16)); o += (x === 16 ? "M" : "L") + x + " " + f1(55 - e); u += (x === 16 ? "M" : "L") + x + " " + f1(55 + e); }
+    return svg(achsenYT() + `<path class="hiS" d="${o}"/><path class="hiS" d="${u}"/>` + welle(16, 148, 55, 38, 30, 0.02));
+  },
+  harmonisch: () => svg(achsenYT() + welle(16, 148, 55, 34, 66)),
+  resonanz: () => {
+    const f0 = 62, g = 14; let pts = [], max = 0;
+    for (let x = 0; x <= 128; x++) { const v = 1 / Math.sqrt((f0 * f0 - x * x) ** 2 + (g * x) ** 2); pts.push(v); max = Math.max(max, v); }
+    const d = pts.map((v, i) => (i ? "L" : "M") + (18 + i) + " " + f1(100 - 12 - 78 * (v - pts[0]) / (max - pts[0]) )).join(" ");
+    const xp = 18 + f0 - 2;
+    return svg(achsenUrsprung("A", "f") + `<path class="kurve" d="${d}"/><line class="hiS" x1="${xp}" y1="12" x2="${xp}" y2="100"/>`
+      + `<text class="rot kursiv" x="${xp - 6}" y="108" style="font-size:11px">f₀</text>`);
+  },
+  federkonstante: () => {
+    const y = x => 100 - 0.63 * (x - 18);
+    return svg(achsenUrsprung("F", "s") + `<line class="kurve" x1="18" y1="100" x2="142" y2="${f1(y(142))}"/>`
+      + `<path class="hi" d="M60 ${f1(y(60))} H112 V${f1(y(112))}"/>`
+      + `<text class="rot" x="76" y="${f1(y(60) + 13)}">Δ<tspan class="kursiv">s</tspan></text>`
+      + `<text class="rot" x="116" y="${f1((y(60) + y(112)) / 2 + 4)}">Δ<tspan class="kursiv">F</tspan></text>`
+      + `<text class="rot kursiv" x="58" y="38" style="font-size:15px">D</text>`);
+  },
+  federpendel: () => svg(decke() + feder(80, 10, 64) + `<rect class="koerper" x="67" y="64" width="26" height="22" rx="2"/>`
+    + pfeil(116, 54, 116, 96, true, "hilf", "spitze")),
+  fadenpendel: () => svg(decke() + bogen(72, -32, 32) + pendel(20, "normal", 72) + pfeil(52, 98, 108, 98, true, "hilf", "spitze")),
+  ruhelage: () => svg(decke() + pendel(-30, "geist") + pendel(30, "geist") + `<line class="hiS" x1="80" y1="10" x2="80" y2="106"/>`
+    + pendel(0, "rot")),
+  umkehrpunkt: () => {
+    const w = 32 * Math.PI / 180, bx = 80 + 70 * Math.sin(w), by = 10 + 70 * Math.cos(w);
+    return svg(decke() + bogen(70, -32, 32) + pendel(0, "geist") + pendel(32, "rot")
+      + `<path class="hi" d="M${f1(bx + 10)} ${f1(by - 14)} Q${f1(bx + 22)} ${f1(by + 4)} ${f1(bx + 6)} ${f1(by + 15)}"/>`
+      + kopf(bx + 12, by + 11, bx + 3, by + 17)
+      + `<text class="rot" x="${f1(bx - 50)}" y="${f1(by + 22)}"><tspan class="kursiv">v</tspan> = 0</text>`);
+  },
+  rueckstellkraft: () => svg(decke() + feder(70, 10, 74) + `<rect class="koerper" x="57" y="74" width="26" height="22" rx="2"/>`
+    + `<line class="hilf" x1="40" y1="56" x2="138" y2="56"/>`
+    + pfeil(100, 92, 100, 56) + `<line class="hilf" x1="83" y1="92" x2="100" y2="92"/>`
+    + `<text class="rot kursiv" x="106" y="80">F</text>`),
+  gekoppelt: () => {
+    let d = `<line class="decke" x1="22" y1="10" x2="138" y2="10"/>`;
+    for (let x = 24; x <= 132; x += 7) d += `<line class="decke" x1="${x}" y1="10" x2="${x + 6}" y2="3"/>`;
+    // zwei Fadenpendel, in Höhe y = 46 durch eine (rot markierte) Feder verbunden
+    const L = 74, w1 = -8 * Math.PI / 180, w2 = 8 * Math.PI / 180;
+    const p1 = [50 + L * Math.sin(w1), 10 + L * Math.cos(w1)], p2 = [110 + L * Math.sin(w2), 10 + L * Math.cos(w2)];
+    const k = 36 / L, a = [50 + (p1[0] - 50) * k, 10 + (p1[1] - 10) * k], b = [110 + (p2[0] - 110) * k, 10 + (p2[1] - 10) * k];
+    let f = `M${f1(a[0])} ${f1(a[1])}`; const n = 8, dx = (b[0] - a[0]) / (n + 2);
+    f += ` L${f1(a[0] + dx)} ${f1(a[1])}`;
+    for (let i = 0; i < n; i++) f += ` L${f1(a[0] + dx * (i + 1.5))} ${f1(a[1] + (i % 2 ? 6 : -6))}`;
+    f += ` L${f1(b[0] - dx)} ${f1(b[1])} L${f1(b[0])} ${f1(b[1])}`;
+    d += `<line class="faden" x1="50" y1="10" x2="${f1(p1[0])}" y2="${f1(p1[1])}"/><line class="faden" x1="110" y1="10" x2="${f1(p2[0])}" y2="${f1(p2[1])}"/>`
+      + `<path class="hi" d="${f}"/><circle class="koerper" cx="${f1(p1[0])}" cy="${f1(p1[1])}" r="8"/><circle class="koerper" cx="${f1(p2[0])}" cy="${f1(p2[1])}" r="8"/>`
+      + pfeil(30, 100, 62, 100, true, "hilf", "spitze") + pfeil(98, 100, 130, 100, true, "hilf", "spitze");
+    return svg(d);
+  },
+};
+
+/* ================= BEGRIFFE ================= */
+const BEGRIFFE = [
+  { id: "auslenkung", wort: "Auslenkung", def: "Abstand des Körpers von der Ruhelage zu einem bestimmten Zeitpunkt. Formelzeichen <i>y</i>." },
+  { id: "amplitude", wort: "Amplitude", def: "Größte Auslenkung aus der Ruhelage. Formelzeichen <i>A</i>." },
+  { id: "schwingungsdauer", wort: "Schwingungs&shy;dauer", def: "Zeit für eine vollständige Schwingung (hin und zurück). Formelzeichen <i>T</i>." },
+  { id: "frequenz", wort: "Frequenz", def: "Anzahl der Schwingungen pro Sekunde. Formelzeichen <i>f</i>, es gilt <i>f</i> = 1/<i>T</i>." },
+  { id: "hertz", wort: "Hertz", def: "Einheit der Frequenz: 1 Hz = 1 Schwingung pro Sekunde = 1/s.", ohneBild: true },
+  { id: "ruhelage", wort: "Ruhelage", def: "Hier bleibt der Körper hängen, wenn er nicht schwingt. Dort ist <i>y</i> = 0." },
+  { id: "umkehrpunkt", wort: "Umkehrpunkt", def: "Hier ist der Körper ganz kurz in Ruhe und ändert seine Richtung." },
+  { id: "rueckstellkraft", wort: "Rückstell&shy;kraft", def: "Diese Kraft zieht den Körper immer zurück zur Ruhelage." },
+  { id: "federkonstante", wort: "Feder&shy;konstante", def: "Gibt an, wie hart eine Feder ist. Formelzeichen <i>D</i>, Einheit N/m." },
+  { id: "federpendel", wort: "Feder&shy;pendel", def: "Ein Körper hängt an einer Feder und schwingt auf und ab." },
+  { id: "fadenpendel", wort: "Faden&shy;pendel", def: "Ein Körper hängt an einem Faden und schwingt hin und her, z.&nbsp;B. eine Schaukel." },
+  { id: "harmonisch", wort: "harmonische Schwingung", def: "Schwingung, deren <i>y</i>-<i>t</i>-Diagramm eine Sinuskurve ist." },
+  { id: "daempfung", wort: "Dämpfung", def: "Durch Reibung wird die Amplitude mit der Zeit immer kleiner." },
+  { id: "gekoppelt", wort: "gekoppelt", def: "Zwei Pendel sind z.&nbsp;B. durch eine Feder verbunden. Die Energie wandert zwischen ihnen hin und her." },
+  { id: "resonanz", wort: "Resonanz", def: "Anstoßen im Takt der Eigenschwingung: Die Amplitude wird immer größer." },
+  { id: "kreisfrequenz", wort: "Kreis&shy;frequenz", def: "Die Größe <i>ω</i> = 2π · <i>f</i>. Sie steht im Bewegungsgesetz <i>y</i>(<i>t</i>) = <i>A</i> · sin(<i>ω</i> · <i>t</i>).", ohneBild: true },
+];
+const LEVEL_TEXT = [
+  "Finde zwei Karten mit dem gleichen Begriff.",
+  "Finde zu jedem Begriff das passende Bild. Rot markiert ist, worum es geht.",
+  "Finde zu jedem Begriff die passende Erklärung.",
+];
+const ART2 = ["Begriff", "Bild", "Definition"];
+
+/* ================= ZUSTAND ================= */
+const Z = { level: 0, paare: 8, spieler: 1, dran: 0, punkte: [0, 0], zuege: 0, gefunden: 0, karten: [], offen: [],
+  sperre: false, schliessTimer: null, start: 0, uhr: null, gezeigt: false, aktiv: new Set(BEGRIFFE.map(b => b.id)), runde: [] };
+const $ = id => document.getElementById(id);
+const brett = $("brett");
+
+function mischen(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const ruecken = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M6 20 Q13 6 20 20 T34 20" fill="none" stroke="#fff" stroke-width="2.5"/></svg>';
+
+function vorderseite(b, art) {
+  if (art === "bild") return BILD[b.id]();
+  if (art === "def") return `<div class="def">${b.def}</div>`;
+  return `<div class="wort">${b.wort}</div>`;
+}
+
+function neuesSpiel() {
+  clearTimeout(Z.schliessTimer); clearInterval(Z.uhr);
+  let pool = BEGRIFFE.filter(b => Z.aktiv.has(b.id) && !(Z.level === 1 && b.ohneBild));
+  if (pool.length === 0) pool = BEGRIFFE.filter(b => !(Z.level === 1 && b.ohneBild));
+  Z.runde = mischen(pool.slice()).slice(0, Math.min(Z.paare, pool.length));
+  Z.karten = [];
+  Z.runde.forEach(b => {
+    const art2 = Z.level === 0 ? "wort" : Z.level === 1 ? "bild" : "def";
+    Z.karten.push({ b, art: "wort", typ: "A" }, { b, art: art2, typ: Z.level === 0 ? "A" : "B" });
+  });
+  mischen(Z.karten);
+  Object.assign(Z, { dran: 0, punkte: [0, 0], zuege: 0, gefunden: 0, offen: [], sperre: false, start: 0, gezeigt: false });
+  $("ende").hidden = true; brett.hidden = false; $("btnZeigen").disabled = false;
+  brett.innerHTML = "";
+  Z.karten.forEach((k, i) => {
+    const el = document.createElement("button");
+    el.className = "karte";
+    el.setAttribute("aria-label", "verdeckte Karte " + (i + 1));
+    el.innerHTML = `<div class="innen"><div class="seite ruecken"><div style="display:flex;flex-direction:column;align-items:center;gap:.3em;width:100%;height:100%;justify-content:center">${ruecken}</div></div>`
+      + `<div class="seite vorn">${vorderseite(k.b, k.art)}</div></div>`;
+    el.addEventListener("click", () => tippen(i));
+    k.el = el; brett.appendChild(el);
+  });
+  document.querySelectorAll("#levelwahl button").forEach(b => b.classList.toggle("an", +b.dataset.level === Z.level));
+  document.querySelectorAll("#spielerwahl button").forEach(b => b.classList.toggle("an", +b.dataset.sp === Z.spieler));
+  rueck("Tippe zwei Karten an. Passen sie zusammen, bleiben sie offen liegen." + (Z.runde.length < Z.paare ? ` (Nur ${Z.runde.length} Begriffe ausgewählt.)` : ""));
+  anordnen(); status();
+}
+
+function rueck(html, gut = false) { const r = $("rueck"); r.innerHTML = html; r.classList.toggle("gut", gut); }
+
+function zeit() {
+  if (!Z.start) return "0:00";
+  const s = Math.floor((Date.now() - Z.start) / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function status() {
+  let h = "";
+  if (Z.spieler === 2) {
+    h += `<span class="spieler${Z.dran === 0 ? " dran" : ""}">Spieler 1: ${Z.punkte[0]} Paare</span>`
+      + `<span class="spieler${Z.dran === 1 ? " dran" : ""}">Spieler 2: ${Z.punkte[1]} Paare</span>`;
+  }
+  h += `<span>Gefunden: ${Z.gefunden} von ${Z.runde.length}</span><span>Züge: ${Z.zuege}</span><span id="zeitAnz">Zeit: ${zeit()}</span>`;
+  h += `<span id="auftrag" style="border:0;background:none;padding:0">Level ${Z.level}: ${LEVEL_TEXT[Z.level]}</span>`;
+  $("status").innerHTML = h;
+}
+
+function schliessen() {
+  clearTimeout(Z.schliessTimer); Z.schliessTimer = null;
+  Z.offen.forEach(k => k.el.classList.remove("offen", "falsch"));
+  Z.offen.forEach(k => k.el.setAttribute("aria-label", "verdeckte Karte"));
+  Z.offen = []; Z.sperre = false;
+  if (Z.spieler === 2) { Z.dran = 1 - Z.dran; status(); }
+}
+
+function tippen(i) {
+  const k = Z.karten[i];
+  if (Z.sperre) {
+    if (!Z.schliessTimer) return;                 // „Alle kurz zeigen“ läuft
+    const warOffen = Z.offen.includes(k);
+    schliessen();                                 // Tippen schließt die falschen Karten sofort
+    if (warOffen) return;
+  }
+  if (k.weg || Z.offen.includes(k)) return;
+  if (!Z.start) { Z.start = Date.now(); Z.uhr = setInterval(() => { const z = $("zeitAnz"); if (z) z.textContent = "Zeit: " + zeit(); }, 1000); }
+  k.el.classList.add("offen");
+  k.el.setAttribute("aria-label", k.b.wort.replace(/&shy;/g, ""));
+  Z.offen.push(k);
+  if (Z.offen.length < 2) return;
+  Z.zuege++;
+  const [a, b] = Z.offen;
+  if (a.b.id === b.b.id) {
+    [a, b].forEach(x => { x.weg = true; x.el.classList.add("weg", "neu"); x.el.classList.remove("offen"); });
+    Z.offen = []; Z.gefunden++; Z.punkte[Z.dran]++;
+    const wer = Z.spieler === 2 ? ` Spieler ${Z.dran + 1} ist noch einmal dran.` : "";
+    rueck(`✓ <b>${a.b.wort.replace(/&shy;/g, "")}</b>: ${a.b.def}${wer}`, true);
+    status();
+    if (Z.gefunden === Z.runde.length) fertig();
+  } else {
+    a.el.classList.add("falsch"); b.el.classList.add("falsch");
+    Z.sperre = true;
+    const dauer = [1300, 3000, 5000][Z.level];
+    Z.schliessTimer = setTimeout(schliessen, dauer);
+    const wer = Z.spieler === 2 ? ` Gleich ist Spieler ${2 - Z.dran} dran.` : "";
+    rueck(`Passt nicht. Merke dir, wo die Karten liegen.${wer}`);
+    status();
+  }
+}
+
+function fertig() {
+  clearInterval(Z.uhr);
+  const e = $("ende");
+  let kopfz;
+  if (Z.spieler === 2) {
+    const [p1, p2] = Z.punkte;
+    kopfz = p1 === p2 ? `Unentschieden – ${p1} zu ${p2}!` : `Spieler ${p1 > p2 ? 1 : 2} gewinnt mit ${Math.max(p1, p2)} zu ${Math.min(p1, p2)} Paaren!`;
+  } else kopfz = `Geschafft! ${Z.runde.length} Paare in ${Z.zuege} Zügen.`;
+  const zeilen = Z.runde.map(b => `<tr><td><b>${b.wort.replace(/&shy;/g, "")}</b></td><td>${b.def}</td>`
+    + (BILD[b.id] ? `<td class="bild">${BILD[b.id]()}</td>` : "<td></td>") + "</tr>").join("");
+  e.innerHTML = `<h2>${kopfz}</h2><p>Zeit: ${zeit()} min. Mindestens ${Z.runde.length} Züge sind nötig.</p>`
+    + `<p><b>Zum Abschreiben ins Heft:</b></p><div class="tab-wrap"><table><thead><tr><th>Begriff</th><th>Bedeutung</th><th>Bild</th></tr></thead><tbody>${zeilen}</tbody></table></div>`
+    + `<div class="leiste"><button id="btnNochmal">↺ Nochmal spielen</button>`
+    + (Z.level < 2 ? `<button id="btnWeiterL" class="haupt">Weiter mit Level ${Z.level + 1} ▶</button>` : "") + "</div>";
+  e.hidden = false; brett.hidden = true;
+  $("btnNochmal").onclick = neuesSpiel;
+  if ($("btnWeiterL")) $("btnWeiterL").onclick = () => { Z.level++; neuesSpiel(); };
+  rueck("Alle Paare gefunden! Oben steht die Liste zum Abschreiben.", true);
+  e.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+/* ================= LAYOUT: Karten so groß wie möglich ================= */
+function anordnen() {
+  const n = Z.karten.length; if (!n) return;
+  const gap = window.innerWidth < 600 ? 6 : 10;
+  const W = brett.clientWidth || document.documentElement.clientWidth - 24;
+  const oben = brett.getBoundingClientRect().top + window.scrollY;
+  const H = Math.max(260, window.innerHeight - oben - 70);
+  const ratio = Z.level === 1 ? 1.4 : 1.3;      // Breite : Höhe einer Karte
+  let best = null;
+  for (let c = 2; c <= n; c++) {
+    const r = Math.ceil(n / c);
+    if (r * c - n >= c) continue;
+    let w = (W - gap * (c - 1)) / c, h = (H - gap * (r - 1)) / r;
+    if (w / h > ratio) w = h * ratio; else h = w / ratio;
+    const leer = r * c - n;
+    const wert = w * h * (1 - leer * .02);
+    if (!best || wert > best.wert) best = { c, w, h, wert };
+  }
+  // auf schmalen Bildschirmen lieber scrollen als winzige Karten
+  if (best.h < 70) { const c = W < 420 ? 3 : 4; const w = (W - gap * (c - 1)) / c; best = { c, w, h: w / ratio }; }
+  brett.style.setProperty("--gap", gap + "px");
+  brett.style.gridTemplateColumns = `repeat(${best.c}, ${Math.floor(best.w)}px)`;
+  Z.karten.forEach(k => { k.el.style.width = Math.floor(best.w) + "px"; k.el.style.height = Math.floor(best.h) + "px"; });
+  schriftAnpassen(best.h, best.w);
+}
+function schriftAnpassen(h, w) {
+  Z.karten.forEach(k => {
+    const v = k.el.querySelector(".vorn"); const t = v.firstElementChild;
+    if (!t || t.tagName.toLowerCase() === "svg") return;
+    const istDef = t.classList.contains("def");
+    let fs = istDef ? Math.min(h * .14, w * .105) : Math.min(h * .22, w * .13, 30);
+    t.style.fontSize = fs + "px";
+    let n = 0;
+    while ((t.scrollHeight > v.clientHeight - 4 || t.scrollWidth > v.clientWidth - 4) && fs > 8 && n++ < 40) { fs -= .5; t.style.fontSize = fs + "px"; }
+  });
+}
+
+/* ================= BEDIENUNG ================= */
+document.querySelectorAll("#levelwahl button").forEach(b => b.onclick = () => { Z.level = +b.dataset.level; neuesSpiel(); });
+document.querySelectorAll("#spielerwahl button").forEach(b => b.onclick = () => { Z.spieler = +b.dataset.sp; neuesSpiel(); });
+$("selPaare").onchange = e => { Z.paare = +e.target.value; neuesSpiel(); };
+$("btnNeu").onclick = neuesSpiel;
+$("btnZeigen").onclick = () => {
+  if (Z.gezeigt) return;
+  if (Z.schliessTimer) schliessen();
+  Z.gezeigt = true; Z.sperre = true; $("btnZeigen").disabled = true;
+  const zu = Z.karten.filter(k => !k.weg && !Z.offen.includes(k));
+  zu.forEach(k => k.el.classList.add("offen"));
+  rueck("Gut hinschauen! In 3 Sekunden werden die Karten wieder umgedreht.");
+  setTimeout(() => { zu.forEach(k => k.el.classList.remove("offen")); Z.sperre = false; rueck(LEVEL_TEXT[Z.level]); }, 3000);
+};
+$("auswahl").innerHTML = BEGRIFFE.map(b => `<label><input type="checkbox" id="b_${b.id}" value="${b.id}" checked> ${b.wort.replace(/&shy;/g, "")}${b.ohneBild ? ' <span class="klein">(ohne Bild)</span>' : ""}</label>`).join("");
+const boxen = () => [...document.querySelectorAll("#auswahl input")];
+$("btnAlle").onclick = () => boxen().forEach(x => x.checked = true);
+$("btnKeine").onclick = () => boxen().forEach(x => x.checked = false);
+$("btnUebernehmen").onclick = () => {
+  Z.aktiv = new Set(boxen().filter(x => x.checked).map(x => x.value));
+  neuesSpiel(); window.scrollTo({ top: 0 });
+};
+$("btnGross").onclick = () => { document.body.classList.toggle("gross"); anordnen(); };
+$("btnVoll").onclick = () => {
+  try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); } catch (e) {}
+};
+document.addEventListener("fullscreenchange", () => setTimeout(anordnen, 100));
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "n") neuesSpiel();
+  else if (k === "g") $("btnGross").click();
+  else if (k === "f") $("btnVoll").click();
+  else if (["0", "1", "2"].includes(k)) { Z.level = +k; neuesSpiel(); }
+});
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(anordnen, 120); });
+neuesSpiel();
+</script>
+</body>
+</html>
